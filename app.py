@@ -4,6 +4,7 @@ import json
 import os
 import re
 import urllib.request
+from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,8 +19,32 @@ EPISODE_URLS = {}
 
 def fetch(url, limit, data=None, headers=None):
     request = urllib.request.Request(url, data, headers or {})
-    with urllib.request.urlopen(request, timeout=180) as response:
-        body = response.read(limit + 1)
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            body = response.read(limit + 1)
+    except HTTPError as error:
+        if error.code != 429:
+            raise
+        with error:
+            if urlsplit(url).hostname != "api.openai.com":
+                raise ValueError("NHK 요청 제한 (429). 잠시 후 다시 시도해 주세요.") from error
+            stage = "음성 전사" if url.endswith("/transcriptions") else "학습 자료 생성"
+            try:
+                details = json.loads(error.read(16384))["error"]
+                code = details.get("code") or details.get("type")
+            except (ValueError, KeyError, AttributeError):
+                code = None
+            if code in {"insufficient_quota", "credit_balance_exhausted", "billing_hard_limit_reached",
+                        "project_spend_limit_exceeded", "organization_spend_limit_exceeded",
+                        "organization_usage_limit_exceeded", "usage_limit_exceeded"}:
+                reason = "API 크레딧 또는 사용 한도에 도달했습니다. OpenAI API 결제 및 사용 한도를 확인해 주세요."
+            elif code in {"rate_limit_exceeded", "rate_limit_error", "slow_down"}:
+                retry = (error.headers or {}).get("Retry-After", "")
+                delay = f"{retry}초" if retry.isascii() and retry.isdecimal() else "잠시"
+                reason = f"API 요청 속도 제한입니다. {delay} 후에 다시 시도해 주세요."
+            else:
+                reason = "OpenAI가 요청을 제한했습니다. API 사용량과 결제 상태를 확인해 주세요."
+            raise ValueError(f"OpenAI {stage} (429) · {reason}") from error
     if len(body) > limit:
         raise ValueError("파일 크기 제한을 초과했습니다.")
     return body
