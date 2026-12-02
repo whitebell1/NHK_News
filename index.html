@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NHK Radio News · 일본어 듣기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f3;color:#142e32;font:1rem/1.65 system-ui,sans-serif}
+header{background:#132e34;color:white;padding:3rem max(1.2rem,calc((100% - 960px)/2));border-bottom:5px solid #edac68}
+header p{color:#a6ddd3;margin:0}h1{font-size:clamp(2rem,6vw,4rem);line-height:1.05;margin:.35em 0 0;letter-spacing:-.045em}
+main{max-width:1000px;margin:1.4rem auto;padding:0 1.2rem 3rem}section,details{background:white;border:1px solid #d0dedb;border-radius:14px;padding:1.25rem;margin:0 0 1rem}
+h2,h3,p{margin:.2rem 0 .75rem}.row{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+button,select,a.download{font:inherit;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;background:white;color:#153d39}
+button,a.download{cursor:pointer}button.primary{background:#145950;color:white}button:disabled{opacity:.55;cursor:wait}
+audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
+.item{border-top:1px solid #d0dedb;padding:.75rem 0}rt{color:#145950}summary{cursor:pointer;font-weight:700}#transcript{white-space:pre-wrap}
+</style>
+<header><p>일본어 뉴스 듣기</p><h1>NHK Radio News</h1></header>
+<main>
+<section>
+<h2 id="episode">午前09時00分 ニュース</h2>
+<form class="row" id="pick">
+<label for="hour">방송 시간 (JST)</label><select id="hour"></select>
+<button id="load-rss">RSS에서 불러오기</button><button type="button" id="sample">지정된 오전 9시 방송</button>
+</form>
+<audio id="player" controls preload="metadata" src="/audio?hour=sample"></audio>
+<div class="row">
+<label for="rate">재생 속도</label><select id="rate"></select>
+<a class="download" id="download" href="/audio?hour=sample" download="nhk-sample.mp3">MP3 다운로드</a>
+<button class="primary" id="generate">STT 및 학습 자료 생성</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<div id="materials" hidden>
+<div class="grid"><section><h2>뉴스 헤드라인</h2><div id="headlines"></div></section>
+<section><h2>요약</h2><p id="summary-ja" lang="ja"></p><p id="summary-ko"></p></section></div>
+<div class="grid"><section><h2>주요 단어</h2><div id="words"></div></section>
+<section><h2>문법</h2><div id="grammar"></div></section></div>
+<details><summary>일본어 전체 스크립트</summary><p id="transcript" lang="ja"></p></details>
+</div>
+</main>
+<script type="module">
+const get = id => document.getElementById(id);
+const {player, status, hour, rate, generate, download, materials} = Object.fromEntries(
+  ['player','status','hour','rate','generate','download','materials'].map(id => [id,get(id)])
+);
+let source = '/audio?hour=sample', busy = false;
+for(let i=0;i<24;i++){
+  const value=String(i).padStart(2,'0'); hour.add(new Option(value+':00',value));
+}
+hour.value='09';
+try {
+  const saved=localStorage.getItem('nhk-hour');
+  if (saved && /^(?:[01]\d|2[0-3])$/.test(saved)) hour.value=saved;
+} catch {}
+for(const speed of [.5,.75,1,1.25,1.5,1.75,2]) rate.add(new Option(speed+'×',speed));
+rate.value='1';
+rate.onchange=()=>{player.playbackRate=Number(rate.value)};
+function select(title, audio, label){
+  source=audio; player.src=audio; rate.onchange(); download.href=audio;
+  download.download='nhk-'+label+'.mp3'; get('episode').textContent=title;
+  materials.hidden=true; status.textContent='';
+}
+async function json(response){
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error || '요청에 실패했습니다.');
+  return data;
+}
+get('pick').onsubmit=async event=>{
+  event.preventDefault(); if(busy)return;
+  const button=get('load-rss');
+  busy=true; button.disabled=true; status.textContent='RSS를 읽고 있습니다.';
+  try{
+    const value=hour.value;
+    const data=await json(await fetch('/episode?hour='+value,{
+      cache:'no-store', signal:AbortSignal.timeout(12000)
+    }));
+    try { localStorage.setItem('nhk-hour',value); } catch {}
+    select(data.title, '/audio?hour='+value+'&url='+encodeURIComponent(data.audio),value);
+    const date=new Date(data.date);
+    const published=Number.isNaN(date.getTime()) ? '' : ' · '+new Intl.DateTimeFormat('ko-KR',{
+      timeZone:'Asia/Tokyo', dateStyle:'medium', timeStyle:'short'
+    }).format(date)+' JST';
+    status.textContent='RSS에서 방송을 불러왔습니다'+published;
+  }catch(error){
+    status.textContent=error.name==='TimeoutError' ? 'RSS 요청 시간이 초과되었습니다. 다시 시도해 주세요.'
+      : error instanceof TypeError ? '로컬 서버에 연결할 수 없습니다. python app.py 실행 상태를 확인해 주세요.'
+      : error.message;
+  }finally{busy=false; button.disabled=false}
+};
+get('sample').onclick=()=>{if(!busy)select('午前09時00分 ニュース','/audio?hour=sample','sample')};
+function line(tag,text,lang){
+  const element=document.createElement(tag); element.textContent=text;
+  if(lang)element.lang=lang; return element;
+}
+function rows(id,values,render){
+  get(id).replaceChildren(...values.map(value=>{
+    const row=document.createElement('div'); row.className='item'; row.append(...render(value)); return row;
+  }));
+}
+generate.onclick=async()=>{
+  if(busy)return; busy=true; generate.disabled=true;
+  status.textContent='MP3를 받고 있습니다.';
+  try{
+    const response=await fetch(source);
+    if(!response.ok)await json(response);
+    const audio=await response.blob();
+    status.textContent='음성을 전사하고 학습 자료를 만드는 중입니다.';
+    const d=await json(await fetch('/study',{method:'POST',headers:{'Content-Type':'audio/mpeg'},body:audio}));
+    rows('headlines',d.headlines,x=>[line('h3',x.ja,'ja'),line('p',x.ko)]);
+    rows('words',d.words,x=>{
+      const ruby=line('ruby',x.term,'ja'); ruby.append(line('rt',x.reading));
+      return [ruby,line('p',x.ko)];
+    });
+    rows('grammar',d.grammar,x=>[line('h3',x.pattern,'ja'),line('p',x.example,'ja'),line('p',x.ko)]);
+    get('summary-ja').textContent=d.summary.ja; get('summary-ko').textContent=d.summary.ko;
+    get('transcript').textContent=d.transcript; materials.hidden=false;
+    status.textContent='학습 자료가 준비되었습니다.';
+  }catch(error){status.textContent=error.message}finally{busy=false;generate.disabled=false}
+};
+</script>
+</html>
