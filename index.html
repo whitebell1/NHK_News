@@ -26,7 +26,7 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 <section>
 <h2 id="episode">午前09時00分 ニュース</h2>
 <form class="row" id="pick">
-<label for="hour">방송 시간 (JST)</label><select id="hour"></select>
+<label for="hour">방송 시간</label><select id="hour"></select>
 <button id="load-rss" lang="ja">取得</button>
 </form>
 <audio id="player" controls preload="metadata" src="/audio?hour=sample"></audio>
@@ -42,10 +42,6 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
   <section>
     <h2 id="result-label">일본어 전사문</h2>
     <textarea id="result" aria-labelledby="result-label" lang="ja" placeholder="전사 결과 또는 TXT 내용이 여기에 표시됩니다."></textarea>
-    <div class="row">
-      <label class="file-button">TXT 열기<input id="text-file" type="file" accept=".txt,text/plain"></label>
-      <button id="copy" disabled>복사</button><button id="save" disabled>TXT 다운로드</button>
-    </div>
   </section>
 </div>
 </main>
@@ -102,36 +98,11 @@ get('pick').onsubmit=async event=>{
 <script>
 (() => {
   const audio = document.querySelector('#audio');
-  const textFile = document.querySelector('#text-file');
   const result = document.querySelector('#result');
   const status = document.querySelector('#stt-status');
-  const copy = document.querySelector('#copy');
-  const save = document.querySelector('#save');
   const library = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
-  let filename = 'transcript';
   let model;
 
-  function show(text, name) {
-    result.value = text;
-    filename = name.replace(/\.[^.]+$/, '') || 'transcript';
-    result.dispatchEvent(new Event('input'));
-  }
-
-  result.oninput = () => { copy.disabled = save.disabled = !result.value.trim(); };
-  textFile.onchange = async () => {
-    const file = textFile.files[0];
-    textFile.value = '';
-    if (!file) return;
-    audio.disabled = textFile.disabled = true;
-    try {
-      show(await file.text(), file.name);
-      status.textContent = file.name + ' 파일을 열었습니다.';
-    } catch (error) {
-      status.textContent = 'TXT를 읽지 못했습니다. ' + error.message;
-    } finally {
-      audio.disabled = textFile.disabled = false;
-    }
-  };
 
   async function decode(file) {
     const context = new AudioContext();
@@ -176,41 +147,22 @@ get('pick').onsubmit=async event=>{
     const file = audio.files[0];
     audio.value = '';
     if (!file) return;
-    audio.disabled = textFile.disabled = true;
+    audio.disabled = true;
     status.textContent = file.name + ' 읽는 중…';
     try {
       const samples = await decode(file);
       status.textContent = '전사 모델을 불러오는 중입니다.';
       const text = await transcribe(samples);
       if (!text) throw new Error('인식된 음성이 없습니다.');
-      show(text, file.name);
+      result.value = text;
       status.textContent = file.name + ' 전사가 완료됐습니다.';
     } catch (error) {
       status.textContent = '전사 실패 · ' + error.message;
     } finally {
-      audio.disabled = textFile.disabled = false;
+      audio.disabled = false;
     }
   };
 
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(result.value);
-      status.textContent = '전사문을 복사했습니다.';
-    } catch {
-      result.focus();
-      result.select();
-      status.textContent = '선택된 전사문을 복사하세요.';
-    }
-  };
-
-  save.onclick = () => {
-    const url = URL.createObjectURL(new Blob([result.value], {type:'text/plain;charset=utf-8'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename + '.txt';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  };
 })();
 </script>
 </html>
