@@ -140,6 +140,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path.path == "/":
                 self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif path.path == "/transcribe.html":
+                self.reply((ROOT / "transcribe.html").read_bytes(), "text/html; charset=utf-8")
             elif path.path in {"/episode", "/audio"}:
                 query = parse_qs(path.query)
                 hour = query.get("hour", ["09"])[0]

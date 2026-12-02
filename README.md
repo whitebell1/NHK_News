@@ -7,8 +7,9 @@ PowerShell에서 `python app.py`를 실행하고 [학습 페이지](http://127.0
 - Build Command `python -m py_compile app.py`
 - Start Command `python app.py`
 - 환경 변수 `NHK_ACCESS_PASSWORD`에 이 앱 전용 비밀번호를 설정합니다. 배포 URL의 로그인 창에서 사용자 이름 `nhk`와 이 비밀번호를 입력합니다.
-- STT를 사용하려면 Render 환경 변수에 `OPENAI_API_KEY`를 추가합니다.
 
 지정된 오전 9시 방송은 로컬 MP3가 있으면 해당 파일을 쓰고, 없으면 NHK에서 가져옵니다. 다른 방송은 JST 기준 시간대를 고르고 **RSS에서 불러오기**를 누릅니다. 목록에 있는 해당 시간대의 첫 뉴스를 불러옵니다.
 
-**STT 및 학습 자료 생성**을 사용하려면 서버를 실행하는 PowerShell 세션에 `OPENAI_API_KEY` 환경 변수를 설정합니다. 버튼을 누르면 선택한 뉴스 오디오가 STT용으로, 전사 결과가 학습 자료 생성용으로 OpenAI API에 전송됩니다. 키는 브라우저로 전달하지 않습니다. 재생과 MP3 다운로드에는 API 키가 필요 없습니다.
+**MP3 to TXT**에서 다운로드한 MP3를 선택하면 브라우저에서 일본어로 전사합니다. 결과를 바로 읽거나 수정하고, 복사하거나 TXT로 저장할 수 있습니다. 이미 저장한 텍스트는 **TXT 열기**로 불러옵니다. 첫 전사에는 모델을 내려받을 인터넷 연결이 필요합니다. 음성 전사에 Render나 API 키는 필요 없습니다.
+
+전사만 사용하려면 `transcribe.html`을 Chrome이나 Edge에서 직접 열 수 있습니다. 메인 페이지의 RSS 조회와 MP3 다운로드는 `app.py`가 처리합니다.
