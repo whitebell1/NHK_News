@@ -11,7 +11,7 @@ main{max-width:1000px;margin:1.4rem auto;padding:0 1.2rem 3rem}section,details{b
 h2,h3,p{margin:.2rem 0 .75rem}.row{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
 button,select,a.download{font:inherit;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;background:white;color:#153d39}
 button,a.download{cursor:pointer}button.primary{background:#145950;color:white}button:disabled{opacity:.55;cursor:wait}
-#rate{appearance:none;width:46px;padding:.45rem 10px .45rem 3px;font-size:.875rem;background:linear-gradient(45deg,transparent 50%,#37605c 50%) right 5px center/3px 3px no-repeat,linear-gradient(135deg,#37605c 50%,transparent 50%) right 2px center/3px 3px no-repeat white}
+.audio-actions{flex-wrap:nowrap;white-space:nowrap}
 audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
 .file-button{display:inline-block;position:relative;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;cursor:pointer}
 .file-button:has(#audio){background:#145950;color:white}
@@ -30,8 +30,7 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 <button id="load-rss" lang="ja">取得</button>
 </form>
 <audio id="player" controls preload="metadata" src="/audio?hour=sample"></audio>
-<div class="row">
-<label for="rate">Speed</label><select id="rate"></select>
+<div class="row audio-actions">
 <a class="download" id="download" href="/audio?hour=sample" download="nhk-sample.mp3">Download</a>
 <label class="file-button">MP3 to TXT<input id="audio" type="file" accept=".mp3,audio/mpeg"></label>
 </div>
@@ -40,15 +39,15 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 </section>
 <div id="transcription">
   <section>
-    <h2 id="result-label">일본어 전사문</h2>
+    <h2 id="result-label" lang="en">Script</h2>
     <textarea id="result" aria-labelledby="result-label" lang="ja" placeholder="전사 결과 또는 TXT 내용이 여기에 표시됩니다."></textarea>
   </section>
 </div>
 </main>
 <script type="module">
 const get = id => document.getElementById(id);
-const {player, status, hour, rate, download} = Object.fromEntries(
-  ['player','status','hour','rate','download'].map(id => [id,get(id)])
+const {player, status, hour, download} = Object.fromEntries(
+  ['player','status','hour','download'].map(id => [id,get(id)])
 );
 let busy = false;
 for(let i=0;i<24;i++){
@@ -59,11 +58,8 @@ try {
   const saved=localStorage.getItem('nhk-hour');
   if (saved && /^(?:[01]\d|2[0-3])$/.test(saved)) hour.value=saved;
 } catch {}
-for(const speed of [.5,.75,1,1.25,1.5,1.75,2]) rate.add(new Option(speed+'x',speed));
-rate.value='1';
-rate.onchange=()=>{player.playbackRate=Number(rate.value)};
 function select(title, audio, label){
-  player.src=audio; rate.onchange(); download.href=audio;
+  player.src=audio; download.href=audio;
   download.download='nhk-'+label+'.mp3'; get('episode').textContent=title;
   status.textContent='';
 }
