@@ -16,9 +16,13 @@ h2,h3,p{margin:.2rem 0 .75rem}.row{display:flex;align-items:center;gap:.65rem;fl
 button,select,a.download{font:inherit;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;background:white;color:#153d39}
 button,a.download{cursor:pointer}button.primary{background:#145950;color:white}button:disabled{opacity:.55;cursor:wait}
 .audio-actions{flex-wrap:nowrap;white-space:nowrap}
+#pick{flex-wrap:nowrap;gap:clamp(.25rem,2vw,.65rem);overflow-x:auto}
+#pick select{min-width:0;padding-inline:.35rem}
+#pick .audio-actions{gap:inherit}
+#pick #load-rss{padding-inline:.5rem}
 .audio-actions .icon-action{display:grid;place-items:center;width:44px;height:44px;padding:0}
 audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
-#transcription textarea{width:100%;min-height:15rem;resize:vertical;font:inherit;border:1px solid #adcac0;border-radius:.65rem;padding:.8rem;margin-bottom:.75rem}
+#transcription textarea{width:100%;min-height:18rem;resize:vertical;font:inherit;border:1px solid #adcac0;border-radius:.65rem;padding:.8rem;margin-bottom:.75rem}
 #stt-status{margin:.8rem 0 0;overflow-wrap:anywhere}
 .script-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.5rem}
 .script-heading h2{margin:0}
@@ -37,7 +41,7 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 <section>
 <h2 id="episode">午前09時00分 ニュース</h2>
 <form class="row" id="pick">
-<label for="hour" lang="ja">時間</label><select id="hour"></select>
+<select id="hour" aria-label="放送時間" lang="ja"></select>
 <div class="row audio-actions">
 <button id="load-rss" lang="ja">取得</button>
 <a class="download icon-action" id="download" href="/audio?hour=sample" download="nhk-sample.mp3" title="MP3 다운로드" aria-label="MP3 다운로드">
