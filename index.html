@@ -23,9 +23,12 @@ button,a.download{cursor:pointer}button.primary{background:#145950;color:white}b
 .audio-actions .icon-action{display:grid;place-items:center;width:44px;height:44px;padding:0}
 audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
 #transcription textarea{width:100%;min-height:18rem;resize:vertical;font:inherit;border:1px solid #adcac0;border-radius:.65rem;padding:.8rem;margin-bottom:.75rem}
+#status,#stt-status{font-size:10px}
 #stt-status{margin:.8rem 0 0;overflow-wrap:anywhere}
 .script-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.5rem}
 .script-heading h2{margin:0}
+.script-actions{display:flex;align-items:center;gap:.5rem}
+#translation-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .copy-script{display:grid;place-items:center;width:44px;height:44px;padding:0}
 .copy-script:disabled{cursor:default}
 </style>
@@ -64,14 +67,22 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
   <section>
     <div class="script-heading">
       <h2 id="result-label" lang="en">Script</h2>
+      <div class="script-actions">
+      <button type="button" id="translate-script" disabled>한국어 번역</button>
       <button type="button" class="copy-script" id="copy-script" title="본문 복사" aria-label="본문 복사" disabled>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <rect x="8" y="8" width="12" height="12" rx="2"/>
           <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
         </svg>
       </button>
+      </div>
     </div>
     <textarea id="result" aria-labelledby="result-label" lang="ja" placeholder="일본어 전사 결과가 여기에 표시됩니다."></textarea>
+    <p id="translation-status" role="status" aria-live="polite" hidden></p>
+    <div id="translation-result" hidden>
+      <h3>한국어 번역</h3>
+      <p id="translation-text" lang="ko"></p>
+    </div>
   </section>
 </div>
 </main>
@@ -79,8 +90,65 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 const get = id => document.getElementById(id);
 const scriptResult = get('result');
 const copyScript = get('copy-script');
-const updateCopy = () => { copyScript.disabled = !scriptResult.value.trim(); };
+const translateScript = get('translate-script');
+const translationResult = get('translation-result');
+const translationStatus = get('translation-status');
+let translating = false;
+let scriptRevision = 0;
+function updateCopy() {
+  scriptRevision++;
+  const empty = !scriptResult.value.trim();
+  copyScript.disabled = empty;
+  translateScript.disabled = empty || translating;
+  translationResult.hidden = true;
+  translationStatus.hidden = true;
+}
 scriptResult.addEventListener('input', updateCopy);
+translateScript.onclick = async () => {
+  if (translateScript.disabled) return;
+  const source = scriptResult.value.trim();
+  const revision = scriptRevision;
+  const report = message => {
+    if (revision !== scriptRevision) return;
+    translationStatus.textContent = message;
+    translationStatus.hidden = false;
+  };
+  if (!('Translator' in window)) {
+    report('이 브라우저는 내장 번역을 지원하지 않습니다. PC용 Chrome에서 열어 주세요.');
+    return;
+  }
+  translating = translateScript.disabled = true;
+  translationResult.hidden = true;
+  let translator;
+  try {
+    const languages = {sourceLanguage: 'ja', targetLanguage: 'ko'};
+    report('번역 모델을 확인하는 중입니다.');
+    if (await window.Translator.availability(languages) === 'unavailable') {
+      report('이 기기에서 일본어 → 한국어 내장 번역을 사용할 수 없습니다.');
+      return;
+    }
+    if (revision !== scriptRevision) return;
+    translator = await window.Translator.create({
+      ...languages,
+      monitor: monitor => monitor.addEventListener('downloadprogress', event => {
+        report('번역 모델 다운로드 중 · ' + Math.round(event.loaded * 100) + '%');
+      })
+    });
+    if (revision !== scriptRevision) return;
+    report('한국어로 번역하는 중입니다.');
+    const translated = await translator.translate(source);
+    if (revision !== scriptRevision) return;
+    get('translation-text').textContent = translated;
+    translationResult.hidden = false;
+    report('번역을 완료했습니다.');
+  } catch (error) {
+    report('번역 실패 · ' + error.message);
+  } finally {
+    translator?.destroy();
+    translating = false;
+    translateScript.disabled = !scriptResult.value.trim();
+  }
+};
 copyScript.onclick = async () => {
   const status = get('stt-status');
   try {
