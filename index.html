@@ -12,40 +12,71 @@ h2,h3,p{margin:.2rem 0 .75rem}.row{display:flex;align-items:center;gap:.65rem;fl
 button,select,a.download{font:inherit;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;background:white;color:#153d39}
 button,a.download{cursor:pointer}button.primary{background:#145950;color:white}button:disabled{opacity:.55;cursor:wait}
 .audio-actions{flex-wrap:nowrap;white-space:nowrap}
+.audio-actions .icon-action{display:grid;place-items:center;width:44px;height:44px;padding:0}
 audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
-.file-button{display:inline-block;position:relative;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;cursor:pointer}
-.file-button:has(#audio){background:#145950;color:white}
-.file-button:focus-within{outline:3px solid #b87726;outline-offset:3px}
-.file-button:has(input:disabled){opacity:.55;cursor:wait}
-.file-button input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 #transcription textarea{width:100%;min-height:15rem;resize:vertical;font:inherit;border:1px solid #adcac0;border-radius:.65rem;padding:.8rem;margin-bottom:.75rem}
 #stt-status{margin:.8rem 0 0;overflow-wrap:anywhere}
+.script-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.5rem}
+.script-heading h2{margin:0}
+.copy-script{display:grid;place-items:center;width:44px;height:44px;padding:0}
+.copy-script:disabled{cursor:default}
 </style>
 <header><h1>NHK Radio News</h1></header>
 <main>
 <section>
 <h2 id="episode">午前09時00分 ニュース</h2>
 <form class="row" id="pick">
-<label for="hour">방송 시간</label><select id="hour"></select>
-<button id="load-rss" lang="ja">取得</button>
-</form>
-<audio id="player" controls preload="metadata" src="/audio?hour=sample"></audio>
+<label for="hour" lang="ja">放送時間</label><select id="hour"></select>
 <div class="row audio-actions">
-<a class="download" id="download" href="/audio?hour=sample" download="nhk-sample.mp3">Download</a>
-<label class="file-button">MP3 to TXT<input id="audio" type="file" accept=".mp3,audio/mpeg"></label>
+<button id="load-rss" lang="ja">取得</button>
+<a class="download icon-action" id="download" href="/audio?hour=sample" download="nhk-sample.mp3" title="MP3 다운로드" aria-label="MP3 다운로드">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>
+  </svg>
+</a>
+<button type="button" class="primary icon-action" id="transcribe-current" title="MP3를 텍스트로 전사" aria-label="MP3를 텍스트로 전사">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M9 3h7l4 4v14H7v-6m9-12v5h4M3 7v4m3-6v8m3-6v4m2 4h6m-6 3h6"/>
+  </svg>
+</button>
 </div>
+</form>
+<audio id="player" controls preload="none" src="/audio?hour=sample"></audio>
 <p id="status" role="status" aria-live="polite"></p>
 <p id="stt-status" role="status" aria-live="polite"></p>
 </section>
 <div id="transcription">
   <section>
-    <h2 id="result-label" lang="en">Script</h2>
-    <textarea id="result" aria-labelledby="result-label" lang="ja" placeholder="전사 결과 또는 TXT 내용이 여기에 표시됩니다."></textarea>
+    <div class="script-heading">
+      <h2 id="result-label" lang="en">Script</h2>
+      <button type="button" class="copy-script" id="copy-script" title="본문 복사" aria-label="본문 복사" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="8" y="8" width="12" height="12" rx="2"/>
+          <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+        </svg>
+      </button>
+    </div>
+    <textarea id="result" aria-labelledby="result-label" lang="ja" placeholder="일본어 전사 결과가 여기에 표시됩니다."></textarea>
   </section>
 </div>
 </main>
 <script type="module">
 const get = id => document.getElementById(id);
+const scriptResult = get('result');
+const copyScript = get('copy-script');
+const updateCopy = () => { copyScript.disabled = !scriptResult.value.trim(); };
+scriptResult.addEventListener('input', updateCopy);
+copyScript.onclick = async () => {
+  const status = get('stt-status');
+  try {
+    await navigator.clipboard.writeText(scriptResult.value);
+    status.textContent = '본문을 복사했습니다.';
+  } catch {
+    scriptResult.focus();
+    scriptResult.select();
+    status.textContent = '본문을 선택했습니다. 복사해 주세요.';
+  }
+};
 const {player, status, hour, download} = Object.fromEntries(
   ['player','status','hour','download'].map(id => [id,get(id)])
 );
@@ -58,9 +89,18 @@ try {
   const saved=localStorage.getItem('nhk-hour');
   if (saved && /^(?:[01]\d|2[0-3])$/.test(saved)) hour.value=saved;
 } catch {}
-function select(title, audio, label){
+function mp3Filename(date, hour){
+  if (Number.isNaN(date.getTime())) return 'nhk-'+hour+'.mp3';
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  });
+  const parts = Object.fromEntries(formatter.formatToParts(date).map(({type,value})=>[type,value]));
+  return 'nhk-'+parts.year+'-'+parts.month+'-'+parts.day+'_'+parts.hour+parts.minute+'.mp3';
+}
+function select(title, audio, filename){
   player.src=audio; download.href=audio;
-  download.download='nhk-'+label+'.mp3'; get('episode').textContent=title;
+  download.download=filename; get('episode').textContent=title;
   status.textContent='';
 }
 async function json(response){
@@ -68,43 +108,61 @@ async function json(response){
   if(!response.ok) throw new Error(data.error || '요청에 실패했습니다.');
   return data;
 }
-get('pick').onsubmit=async event=>{
-  event.preventDefault(); if(busy)return;
+async function prepareBroadcast(shouldTranscribe){
+  if(busy || get('transcribe-current').disabled)return;
   const button=get('load-rss');
-  busy=true; button.disabled=true; status.textContent='RSS를 읽고 있습니다.';
+  busy=true; hour.disabled=button.disabled=true; status.textContent='RSS를 읽고 있습니다.';
   try{
     const value=hour.value;
     const data=await json(await fetch('/episode?hour='+value,{
       cache:'no-store', signal:AbortSignal.timeout(12000)
     }));
     try { localStorage.setItem('nhk-hour',value); } catch {}
-    select(data.title, '/audio?hour='+value+'&url='+encodeURIComponent(data.audio),value);
     const date=new Date(data.date);
+    select(data.title, '/audio?hour='+value+'&url='+encodeURIComponent(data.audio),mp3Filename(date,value));
     const published=Number.isNaN(date.getTime()) ? '' : ' · '+new Intl.DateTimeFormat('ko-KR',{
       timeZone:'Asia/Tokyo', dateStyle:'medium', timeStyle:'short'
     }).format(date)+' JST';
-    status.textContent='RSS에서 방송을 불러왔습니다'+published;
+    status.textContent='재생 준비 완료'+published;
+    if (shouldTranscribe) await transcribeCurrent(true);
   }catch(error){
     status.textContent=error.name==='TimeoutError' ? 'RSS 요청 시간이 초과되었습니다. 다시 시도해 주세요.'
       : error instanceof TypeError ? '로컬 서버에 연결할 수 없습니다. python app.py 실행 상태를 확인해 주세요.'
       : error.message;
-  }finally{busy=false; button.disabled=false}
+  }finally{busy=false; hour.disabled=button.disabled=false}
+}
+hour.onchange=()=>prepareBroadcast(false);
+get('pick').onsubmit=event=>{
+  event.preventDefault();
+  return prepareBroadcast(true);
 };
-</script>
-<script>
-(() => {
-  const audio = document.querySelector('#audio');
+const transcribeCurrent = (() => {
+  const button = document.querySelector('#transcribe-current');
+  const download = document.querySelector('#download');
+  const episode = document.querySelector('#episode');
   const result = document.querySelector('#result');
   const status = document.querySelector('#stt-status');
   const library = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
   let model;
+  const savedEpisodes = new Set();
+
+  function alreadyRequested(filename) {
+    if (savedEpisodes.has(filename)) return true;
+    try { return localStorage.getItem('nhk-download:' + filename) === '1'; }
+    catch { return false; }
+  }
+
+  function rememberRequest(filename) {
+    savedEpisodes.add(filename);
+    try { localStorage.setItem('nhk-download:' + filename, '1'); } catch {}
+  }
 
 
-  async function decode(file) {
+  async function decode(bytes) {
     const context = new AudioContext();
     let decoded;
     try {
-      decoded = await context.decodeAudioData(await file.arrayBuffer());
+      decoded = await context.decodeAudioData(bytes);
     } finally {
       await context.close();
     }
@@ -139,26 +197,54 @@ get('pick').onsubmit=async event=>{
     return output.text.trim();
   }
 
-  audio.onchange = async () => {
-    const file = audio.files[0];
-    audio.value = '';
-    if (!file) return;
-    audio.disabled = true;
-    status.textContent = file.name + ' 읽는 중…';
+  async function run(saveMp3 = false) {
+    if (button.disabled) return;
+    const url = download.href;
+    const title = episode.textContent;
+    const filename = download.download;
+    const dated = /^nhk-\d{4}-\d{2}-\d{2}_\d{4}\.mp3$/.test(filename);
+    const skipSave = saveMp3 && dated && alreadyRequested(filename);
+    const wasHourDisabled = hour.disabled;
+    hour.disabled = true;
+    button.disabled = true;
+    result.value = '';
+    updateCopy();
+    status.textContent = '방송 MP3를 가져오는 중입니다.';
     try {
-      const samples = await decode(file);
+      const response = await fetch(url, {signal: AbortSignal.timeout(45000)});
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.error || 'MP3 요청 실패 (HTTP ' + response.status + ')');
+      }
+      const mp3 = await response.blob();
+      if (saveMp3 && !skipSave) {
+        const objectUrl = URL.createObjectURL(mp3);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        if (dated) rememberRequest(filename);
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+      }
+      const samples = await decode(await mp3.arrayBuffer());
       status.textContent = '전사 모델을 불러오는 중입니다.';
       const text = await transcribe(samples);
       if (!text) throw new Error('인식된 음성이 없습니다.');
       result.value = text;
-      status.textContent = file.name + ' 전사가 완료됐습니다.';
+      updateCopy();
+      status.textContent = title + ' 전사가 완료됐습니다.'
+        + (skipSave ? ' 같은 방송의 자동 저장을 건너뛰었습니다.' : '');
     } catch (error) {
       status.textContent = '전사 실패 · ' + error.message;
     } finally {
-      audio.disabled = false;
+      button.disabled = false;
+      hour.disabled = wasHourDisabled;
     }
-  };
-
+  }
+  button.onclick = () => { if (!busy) return run(); };
+  return run;
 })();
 </script>
 </html>
