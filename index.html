@@ -57,6 +57,12 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
     <path d="M9 3h7l4 4v14H7v-6m9-12v5h4M3 7v4m3-6v8m3-6v4m2 4h6m-6 3h6"/>
   </svg>
 </button>
+<button type="button" class="icon-action" id="open-mp3" title="저장된 MP3 열기" aria-label="저장된 MP3 열기">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 18V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2M3 18l3-8h16l-3 8H3Z"/>
+  </svg>
+</button>
+<input type="file" id="local-mp3" accept=".mp3,audio/mpeg" hidden>
 </div>
 </form>
 <audio id="player" controls preload="none" src="/audio?hour=sample"></audio>
@@ -182,10 +188,30 @@ function mp3Filename(date, hour){
   return 'nhk-'+parts.year+'-'+parts.month+'-'+parts.day+'_'+parts.hour+parts.minute+'.mp3';
 }
 function select(title, audio, filename){
+  const previousUrl = download.href;
   player.src=audio; download.href=audio;
+  if (previousUrl.startsWith('blob:')) URL.revokeObjectURL(previousUrl);
   download.download=filename; get('episode').textContent=title;
   status.textContent='';
 }
+const localMp3 = get('local-mp3');
+get('open-mp3').onclick = () => {
+  if (!busy && !get('transcribe-current').disabled) localMp3.click();
+};
+localMp3.onchange = () => {
+  const file = localMp3.files[0];
+  localMp3.value = '';
+  if (!file || busy || get('transcribe-current').disabled) return;
+  if (!/\.mp3$/i.test(file.name) && file.type !== 'audio/mpeg') {
+    status.textContent = 'MP3 파일을 선택해 주세요.';
+    return;
+  }
+  select(file.name, URL.createObjectURL(file), file.name);
+  scriptResult.value = '';
+  updateCopy();
+  get('stt-status').textContent = '';
+  status.textContent = '저장된 MP3를 열었습니다.';
+};
 async function json(response){
   const data=await response.json();
   if(!response.ok) throw new Error(data.error || '요청에 실패했습니다.');
