@@ -5,10 +5,14 @@
 <title>NHK Radio News · 일본어 듣기</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4f3;color:#142e32;font:1rem/1.65 system-ui,sans-serif}
-header{background:#132e34;color:white;padding:3rem max(1.2rem,calc((100% - 960px)/2));border-bottom:5px solid #edac68}
+header{background:#132e34;color:white;padding:1.5rem max(1.2rem,calc((100% - 960px)/2));border-bottom:5px solid #edac68}
 h1{font-size:clamp(2rem,6vw,4rem);line-height:1.05;margin:0;letter-spacing:-.045em}
+.header-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.home-link{display:grid;place-items:center;flex:0 0 44px;height:44px;color:inherit;border:1px solid currentColor;border-radius:7px}
+.home-link:focus-visible{outline:2px solid #edac68;outline-offset:3px}
 main{max-width:1000px;margin:1.4rem auto;padding:0 1.2rem 3rem}section,details{background:white;border:1px solid #d0dedb;border-radius:14px;padding:1.25rem;margin:0 0 1rem}
 h2,h3,p{margin:.2rem 0 .75rem}.row{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+#episode{font-size:20px}
 button,select,a.download{font:inherit;border:1px solid #37605c;border-radius:7px;padding:.45rem .75rem;background:white;color:#153d39}
 button,a.download{cursor:pointer}button.primary{background:#145950;color:white}button:disabled{opacity:.55;cursor:wait}
 .audio-actions{flex-wrap:nowrap;white-space:nowrap}
@@ -21,12 +25,19 @@ audio{width:100%;margin:.85rem 0}.grid{display:grid;grid-template-columns:repeat
 .copy-script{display:grid;place-items:center;width:44px;height:44px;padding:0}
 .copy-script:disabled{cursor:default}
 </style>
-<header><h1>NHK Radio News</h1></header>
+<header class="header-row">
+  <h1>NHK Radio News</h1>
+  <a class="home-link" href="https://whitebell1.github.io/SJPT/" aria-label="SJPT 학습 목차" title="SJPT 학습 목차">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m3 11 9-8 9 8M5 10v11h5v-6h4v6h5V10"/>
+    </svg>
+  </a>
+</header>
 <main>
 <section>
 <h2 id="episode">午前09時00分 ニュース</h2>
 <form class="row" id="pick">
-<label for="hour" lang="ja">放送時間</label><select id="hour"></select>
+<label for="hour" lang="ja">時間</label><select id="hour"></select>
 <div class="row audio-actions">
 <button id="load-rss" lang="ja">取得</button>
 <a class="download icon-action" id="download" href="/audio?hour=sample" download="nhk-sample.mp3" title="MP3 다운로드" aria-label="MP3 다운로드">
